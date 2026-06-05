@@ -1,20 +1,19 @@
 {
   "name": "bidian-clone",
-  "version": "1.0.0",
-  "description": "书签管理网站 - 类似笔点",
+  "version": "2.0.0",
+  "description": "笔点 - 个人书签与标签页管理",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js"
   },
   "dependencies": {
-    "express": "^4.18.2",
-    "better-sqlite3": "^9.4.3",
+    "express": "^4.21.0",
+    "better-sqlite3": "^11.0.0",
     "jsonwebtoken": "^9.0.2",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
-    "axios": "^1.6.0",
-    "cheerio": "^1.0.0-rc.12",
-    "multer": "^1.4.5-lts.1"
+    "axios": "^1.7.0",
+    "cheerio": "^1.0.0"
   }
 }

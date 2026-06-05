@@ -1,0 +1,6 @@
+node_modules/
+bidian.db
+bidian.db-shm
+bidian.db-wal
+.env
+*.log

@@ -39,3 +39,5 @@ function getUsername() {
 function logout() {
   localStorage.removeItem('token'); localStorage.removeItem('user'); window.location.href = '/';
 }
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }

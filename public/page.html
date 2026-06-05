@@ -13,12 +13,12 @@ async function init() {
     const r = await fetch('/api/page/' + username);
     if (!r.ok) { document.getElementById('app').innerHTML = '<div class="empty" style="padding:60px"><h2>😕 页面不存在</h2><p style="color:#8899aa;margin-top:8px">该用户未公开书签或用户不存在</p></div>'; return; }
     const data = await r.json();
-    let html = '<div class="page-header"><h1>' + (data.user.display_name || data.user.username) + ' 的书签</h1><div class="bio">' + (data.user.bio || '') + '</div></div>';
+    let html = '<div class="page-header"><h1>' + esc(data.user.display_name || data.user.username) + ' 的书签</h1><div class="bio">' + esc(data.user.bio || '') + '</div></div>';
     data.categories.forEach(cat => {
       if (!cat.bookmarks.length) return;
-      html += '<div class="page-section"><h2>' + cat.name + '</h2><div class="public-links">';
+      html += '<div class="page-section"><h2>' + esc(cat.icon || '📁') + ' ' + esc(cat.name) + '</h2><div class="public-links">';
       cat.bookmarks.forEach(b => {
-        html += '<a href="' + b.url + '" target="_blank" rel="noopener" class="public-link"><div class="t">' + esc(b.title) + '</div><div class="u">' + b.url + '</div></a>';
+        html += '<a href="' + esc(b.url) + '" target="_blank" rel="noopener" class="public-link"><div class="t">' + esc(b.title) + '</div><div class="u">' + esc(b.url) + '</div></a>';
       });
       html += '</div></div>';
     });

@@ -21,6 +21,7 @@
   <div class="card-t">👤 个人主页设置</div>
   <div class="ig"><label>昵称</label><input type="text" id="displayName" placeholder="显示在公开主页的名称"></div>
   <div class="ig"><label>简介</label><textarea id="bio" rows="2" placeholder="介绍一下你自己"></textarea></div>
+  <div class="ig"><label>头像URL</label><input type="text" id="avatar" placeholder="https://example.com/avatar.jpg"></div>
   <div class="ig">
     <label style="display:flex;align-items:center;gap:8px">
       <input type="checkbox" id="isPublic" style="width:auto"> 公开我的书签主页
@@ -29,13 +30,11 @@
   </div>
   <button class="btn btn-primary" onclick="saveProfile()">保存设置</button>
 </div>
-
 <div class="card" id="publicLinkCard" style="display:none">
   <div class="card-t">🔗 你的公开主页链接</div>
   <div style="background:#1f3342;border-radius:6px;padding:10px;font-size:14px;word-break:break-all" id="publicLink"></div>
   <button class="btn btn-sm btn-primary mt-8" onclick="copyLink()">复制链接</button>
 </div>
-
 <div class="card">
   <div class="card-t">📥 导入浏览器书签</div>
   <div style="font-size:12px;color:#8899aa;margin-bottom:10px">
@@ -44,7 +43,6 @@
   <input type="file" id="importFile" accept=".html" onchange="importBookmarks()" style="margin-bottom:8px">
   <div id="importResult"></div>
 </div>
-
 <div class="card">
   <div class="card-t">🔖 一键收藏书签（Bookmarklet）</div>
   <div style="font-size:12px;color:#8899aa;margin-bottom:10px">
@@ -54,16 +52,17 @@
   <div style="font-size:11px;color:#667">或者复制上面的代码，手动添加到书签栏的URL位置</div>
 </div>
 </div>
-
 <script src="/js/app.js"></script>
 <script>
 async function init() {
   document.getElementById('navUser').textContent = getUsername() || '用户';
-  const user = await API.get('/auth/me');
+  const data = await API.get('/auth/me');
+  const user = data.user || data;
   if (user) {
     document.getElementById('displayName').value = user.display_name || '';
     document.getElementById('bio').value = user.bio || '';
-    document.getElementById('isPublic').checked = user.is_public === 1;
+    document.getElementById('avatar').value = user.avatar || '';
+    document.getElementById('isPublic').checked = user.is_public === true || user.is_public === 1;
     if (user.is_public) showPublicLink(user.username);
   }
   showBookmarklet();
@@ -73,6 +72,7 @@ async function saveProfile() {
   const data = {
     display_name: document.getElementById('displayName').value,
     bio: document.getElementById('bio').value,
+    avatar: document.getElementById('avatar').value,
     is_public: document.getElementById('isPublic').checked
   };
   await API.put('/auth/profile', data);
@@ -97,12 +97,13 @@ async function importBookmarks() {
   if (!file) return;
   const text = await file.text();
   const result = await API.post('/bookmarks/import', { html: text });
-  document.getElementById('importResult').innerHTML = '<div style="color:#4ade80;font-size:13px">✅ 成功导入 ' + result.count + ' 个书签</div>';
+  document.getElementById('importResult').innerHTML = '<div style="color:#4ade80;font-size:13px">✅ 成功导入 ' + (result.imported ? result.imported.bookmarkCount : '?') + ' 个书签</div>';
 }
 
 function showBookmarklet() {
   const base = window.location.origin;
-  const code = 'javascript:(function(){const u=location.href;const t=document.title;const d=document.querySelector("meta[name=\"description\"]")?.content||"";fetch("' + base + '/api/bookmarks",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer '+localStorage.getItem('token')+'"},body:JSON.stringify({url:u,title:t,description:d})}).then(()=>alert("已收藏！")).catch(()=>alert("请先登录笔点"))})()';
+  const token = localStorage.getItem('token') || '';
+  const code = 'javascript:(function(){const u=location.href;const t=document.title;fetch("' + base + '/api/bookmarks",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer ' + token + '"},body:JSON.stringify({url:u,title:t})}).then(r=>r.json()).then(d=>{if(d.bookmark)alert("✅ 已收藏！");else alert("❌ 收藏失败，请重新登录")}).catch(()=>alert("请先登录笔点"))})()';
   document.getElementById('bookmarkletCode').textContent = code;
 }
 

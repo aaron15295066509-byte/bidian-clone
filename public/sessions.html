@@ -20,12 +20,11 @@
 <div class="card">
   <div class="card-t" style="display:flex;justify-content:space-between;align-items:center">
     <span>📋 已保存的标签页</span>
-    <button class="btn btn-sm btn-primary" onclick="saveCurrentSession()">💾 保存当前标签页</button>
+    <button class="btn btn-sm btn-primary" onclick="saveSession()">💾 保存当前标签页</button>
   </div>
   <div id="sessionList"></div>
 </div>
 </div>
-
 <script src="/js/app.js"></script>
 <script>
 async function init() {
@@ -34,7 +33,8 @@ async function init() {
 }
 
 async function loadSessions() {
-  const sessions = await API.get('/sessions');
+  const data = await API.get('/sessions');
+  const sessions = data.sessions || [];
   if (!sessions.length) { document.getElementById('sessionList').innerHTML = '<div class="empty">暂无保存的标签页</div>'; return; }
   let html = '';
   sessions.forEach(s => {
@@ -48,28 +48,21 @@ async function loadSessions() {
   document.getElementById('sessionList').innerHTML = html;
 }
 
-async function saveCurrentSession() {
+async function saveSession() {
   const name = prompt('给这组标签页起个名字：', '会话 ' + new Date().toLocaleString('zh-CN'));
   if (!name) return;
-  // Open all current tab URLs (bookmarklet sends them via URL hash)
-  const urlsStr = window.location.hash.replace('#', '');
-  const urls = urlsStr ? urlsStr.split('||').filter(Boolean) : [];
-  if (!urls.length) {
-    toast('请使用书签栏的"保存标签页"书签来保存当前窗口的所有标签页', 'info');
-    // Allow manual entry
-    const manual = prompt('输入URL（每行一个）：', '');
-    if (!manual) return;
-    urls.push(...manual.split('\n').filter(Boolean));
-  }
+  const manual = prompt('输入URL（每行一个）：', '');
+  if (!manual) return;
+  const urls = manual.split('\n').map(s => s.trim()).filter(Boolean);
+  if (!urls.length) return toast('请输入至少一个URL', 'error');
   await API.post('/sessions', { name, urls });
-  window.location.hash = '';
   await loadSessions();
   toast('标签页已保存', 'success');
 }
 
 async function restoreSession(id) {
-  const sessions = await API.get('/sessions');
-  const s = sessions.find(x => x.id === id);
+  const data = await API.get('/sessions');
+  const s = (data.sessions || []).find(x => x.id === id);
   if (!s || !s.urls.length) return toast('没有标签页可恢复', 'error');
   s.urls.forEach(u => window.open(u, '_blank'));
   toast('已打开 ' + s.urls.length + ' 个标签页', 'success');
@@ -82,7 +75,6 @@ async function deleteSession(id) {
   toast('已删除', 'info');
 }
 
-function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
 init();
 </script>
 </body></html>

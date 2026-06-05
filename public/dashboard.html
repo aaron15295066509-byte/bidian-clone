@@ -25,7 +25,6 @@
     <button class="btn btn-sm btn-primary" onclick="addCat()">+ 添加</button>
   </div>
 </div>
-
 <div class="card">
   <div class="card-t" style="display:flex;justify-content:space-between;align-items:center">
     <span>🔖 书签</span>
@@ -37,12 +36,10 @@
   <div class="bm-grid" id="bmGrid"></div>
 </div>
 </div>
-
-<!-- 添加/编辑模态框 -->
 <div class="modal-overlay" id="bmModal">
 <div class="modal">
   <h2 id="bmModalTitle">添加书签</h2>
-  <div class="ig"><label>URL *</label><input type="text" id="bmUrl" placeholder="https://..." onchange="fetchTitle()"></div>
+  <div class="ig"><label>URL *</label><input type="text" id="bmUrl" placeholder="https://..."></div>
   <div class="ig"><label>标题</label><input type="text" id="bmTitle" placeholder="自动抓取或手动输入"></div>
   <div class="ig"><label>描述</label><textarea id="bmDesc" rows="2"></textarea></div>
   <div class="ig"><label>分类</label><select id="bmCat"></select></div>
@@ -53,7 +50,6 @@
     <button class="btn btn-primary" onclick="saveBookmark()">保存</button>
   </div>
 </div></div>
-
 <script src="/js/app.js"></script>
 <script>
 let categories = [], currentCat = null;
@@ -65,10 +61,11 @@ async function init() {
 }
 
 async function loadCategories() {
-  categories = await API.get('/categories');
+  const data = await API.get('/categories');
+  categories = data.categories || [];
   let html = '<button class="cat-tag ' + (!currentCat ? 'active' : '') + '" onclick="filterCat(null)">全部</button>';
   categories.forEach(c => {
-    html += '<button class="cat-tag ' + (currentCat === c.id ? 'active' : '') + '" onclick="filterCat(' + c.id + ')">' + c.name + ' (' + c.count + ')</button>';
+    html += '<button class="cat-tag ' + (currentCat === c.id ? 'active' : '') + '" onclick="filterCat(' + c.id + ')">' + esc(c.name) + ' (' + c.bookmark_count + ')</button>';
   });
   document.getElementById('catList').innerHTML = html;
 }
@@ -80,16 +77,17 @@ async function loadBookmarks() {
   let url = '/bookmarks?';
   if (currentCat) url += 'category_id=' + currentCat + '&';
   if (search) url += 'search=' + encodeURIComponent(search) + '&';
-  const bms = await API.get(url);
+  const data = await API.get(url);
+  const bms = data.bookmarks || [];
   if (!bms.length) { document.getElementById('bmGrid').innerHTML = '<div class="empty">暂无书签，点击"添加书签"开始收藏</div>'; return; }
   let html = '';
   bms.forEach(b => {
-    const icon = b.favicon || 'https://www.google.com/s2/favicons?domain=' + new URL(b.url).hostname;
-    html += '<div class="bm-card" onclick="editBookmark(' + b.id + ')">' +
-      '<div class="title"><img src="' + icon + '" style="width:14px;height:14px;vertical-align:middle;margin-right:4px" onerror="this.style.display='none'">' + esc(b.title) + '</div>' +
+    const icon = b.favicon || 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(new URL(b.url).hostname);
+    html += '<div class="bm-card" onclick="window.open(\'' + esc(b.url) + '\',\'_blank\')">' +
+      '<div class="title"><img src="' + icon + '" style="width:14px;height:14px;vertical-align:middle;margin-right:4px" onerror="this.style.display=\'none\'">' + esc(b.title) + '</div>' +
       '<div class="url">' + esc(b.url) + '</div>' +
-      '<div class="desc">' + esc(b.description) + '</div>' +
-      '<div class="tags">' + esc(b.tags) + '</div>' +
+      (b.description ? '<div class="desc">' + esc(b.description) + '</div>' : '') +
+      (b.tags ? '<div class="tags">' + esc(b.tags) + '</div>' : '') +
       '<div class="actions"><button class="btn btn-sm btn-danger" onclick="event.stopPropagation();deleteBm(' + b.id + ')">删除</button></div>' +
     '</div>';
   });
@@ -105,36 +103,23 @@ async function addCat() {
   toast('分类已添加', 'success');
 }
 
-function showAddModal(catId) {
+function showAddModal() {
   document.getElementById('bmModalTitle').textContent = '添加书签';
   document.getElementById('bmId').value = '';
   document.getElementById('bmUrl').value = '';
   document.getElementById('bmTitle').value = '';
   document.getElementById('bmDesc').value = '';
   document.getElementById('bmTags').value = '';
-  populateCatSelect(catId);
+  populateCatSelect();
   document.getElementById('bmModal').classList.add('show');
-}
-
-function editBookmark(id) {
-  // For simplicity, just show add modal and we'll populate
-  showAddModal();
-  toast('编辑功能：删除后重新添加', 'info');
-}
-
-async function fetchTitle() {
-  const url = document.getElementById('bmUrl').value;
-  if (!url) return;
-  const bm = await API.post('/bookmarks', { url });
-  if (bm.title) document.getElementById('bmTitle').value = bm.title;
-  if (bm.description) document.getElementById('bmDesc').value = bm.description;
+  setTimeout(() => document.getElementById('bmUrl').focus(), 100);
 }
 
 function populateCatSelect(selected) {
   const sel = document.getElementById('bmCat');
   sel.innerHTML = '<option value="">无分类</option>';
   categories.forEach(c => {
-    sel.innerHTML += '<option value="' + c.id + '" ' + (selected === c.id ? 'selected' : '') + '>' + c.name + '</option>';
+    sel.innerHTML += '<option value="' + c.id + '" ' + (selected === c.id ? 'selected' : '') + '>' + esc(c.name) + '</option>';
   });
 }
 
@@ -161,8 +146,6 @@ async function deleteBm(id) {
 }
 
 function hideModal() { document.getElementById('bmModal').classList.remove('show'); }
-
-function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
 
 init();
 </script>

@@ -1,29 +1,51 @@
 const jwt = require('jsonwebtoken');
-const SECRET = process.env.JWT_SECRET || 'bidian-clone-secret-key-2024';
 
-function auth(req, res, next) {
+const SECRET = process.env.JWT_SECRET || 'bidian-secret-v2';
+
+function getBearerToken(req) {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
-    return res.status(401).json({ error: '未登录' });
+    return null;
   }
+
+  return header.slice(7).trim();
+}
+
+function getUserFromToken(token) {
+  const decoded = jwt.verify(token, SECRET);
+  return {
+    id: decoded.id,
+    username: decoded.username,
+    email: decoded.email,
+  };
+}
+
+function auth(req, res, next) {
+  const token = getBearerToken(req);
+  if (!token) {
+    return res.status(401).json({ error: '请先登录' });
+  }
+
   try {
-    const token = header.split(' ')[1];
-    const decoded = jwt.verify(token, SECRET);
-    req.user = decoded;
-    next();
-  } catch (e) {
-    return res.status(401).json({ error: 'token无效或已过期' });
+    req.user = getUserFromToken(token);
+    return next();
+  } catch (error) {
+    return res.status(401).json({ error: '登录状态无效或已过期' });
   }
 }
 
 function optionalAuth(req, res, next) {
-  const header = req.headers.authorization;
-  if (header && header.startsWith('Bearer ')) {
-    try {
-      req.user = jwt.verify(header.split(' ')[1], SECRET);
-    } catch (e) {}
+  const token = getBearerToken(req);
+  if (!token) {
+    return next();
   }
-  next();
+
+  try {
+    req.user = getUserFromToken(token);
+    return next();
+  } catch (error) {
+    return res.status(401).json({ error: '登录状态无效或已过期' });
+  }
 }
 
 module.exports = { auth, optionalAuth, SECRET };

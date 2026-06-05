@@ -14,10 +14,11 @@ app.use('/api/bookmarks', require('./routes/bookmarks'));
 app.use('/api/sessions', require('./routes/sessions'));
 app.use('/api/articles', require('./routes/articles'));
 app.use('/api/page', require('./routes/pages'));
+
 app.get('/page/*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'page.html')));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
 app.listen(PORT, () => {
-  console.log(`笔点克隆版运行在 http://localhost:${PORT}`);
+  console.log(`笔点运行在 http://localhost:${PORT}`);
 });
