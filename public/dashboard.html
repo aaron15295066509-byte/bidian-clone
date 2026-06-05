@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>笔点 - 书签管理</title><link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="nav">
+<div class="nav-links">
+  <a href="/dashboard.html" class="active">📑 书签</a>
+  <a href="/sessions.html">📋 标签页</a>
+  <a href="/articles.html">📝 文章</a>
+  <a href="/profile.html">👤 主页</a>
+</div>
+<div class="nav-user">
+  <span class="name" id="navUser"></span>
+  <button class="btn btn-sm btn-secondary" onclick="logout()">退出</button>
+</div>
+</nav>
+<div class="container">
+<div class="card">
+  <div class="card-t">📂 分类</div>
+  <div class="cat-list" id="catList"></div>
+  <div style="display:flex;gap:8px;margin-top:8px">
+    <input type="text" id="newCatInput" placeholder="新分类名称" style="flex:1" onkeydown="if(event.key==='Enter')addCat()">
+    <button class="btn btn-sm btn-primary" onclick="addCat()">+ 添加</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-t" style="display:flex;justify-content:space-between;align-items:center">
+    <span>🔖 书签</span>
+    <button class="btn btn-sm btn-primary" onclick="showAddModal()">+ 添加书签</button>
+  </div>
+  <div class="search-bar">
+    <input type="text" id="searchInput" placeholder="搜索书签..." oninput="loadBookmarks()">
+  </div>
+  <div class="bm-grid" id="bmGrid"></div>
+</div>
+</div>
+
+<!-- 添加/编辑模态框 -->
+<div class="modal-overlay" id="bmModal">
+<div class="modal">
+  <h2 id="bmModalTitle">添加书签</h2>
+  <div class="ig"><label>URL *</label><input type="text" id="bmUrl" placeholder="https://..." onchange="fetchTitle()"></div>
+  <div class="ig"><label>标题</label><input type="text" id="bmTitle" placeholder="自动抓取或手动输入"></div>
+  <div class="ig"><label>描述</label><textarea id="bmDesc" rows="2"></textarea></div>
+  <div class="ig"><label>分类</label><select id="bmCat"></select></div>
+  <div class="ig"><label>标签（逗号分隔）</label><input type="text" id="bmTags" placeholder="标签1, 标签2"></div>
+  <input type="hidden" id="bmId">
+  <div class="btn-group">
+    <button class="btn btn-secondary" onclick="hideModal()">取消</button>
+    <button class="btn btn-primary" onclick="saveBookmark()">保存</button>
+  </div>
+</div></div>
+
+<script src="/js/app.js"></script>
+<script>
+let categories = [], currentCat = null;
+
+async function init() {
+  document.getElementById('navUser').textContent = getUsername() || '用户';
+  await loadCategories();
+  await loadBookmarks();
+}
+
+async function loadCategories() {
+  categories = await API.get('/categories');
+  let html = '<button class="cat-tag ' + (!currentCat ? 'active' : '') + '" onclick="filterCat(null)">全部</button>';
+  categories.forEach(c => {
+    html += '<button class="cat-tag ' + (currentCat === c.id ? 'active' : '') + '" onclick="filterCat(' + c.id + ')">' + c.name + ' (' + c.count + ')</button>';
+  });
+  document.getElementById('catList').innerHTML = html;
+}
+
+function filterCat(id) { currentCat = id; loadCategories(); loadBookmarks(); }
+
+async function loadBookmarks() {
+  const search = document.getElementById('searchInput').value;
+  let url = '/bookmarks?';
+  if (currentCat) url += 'category_id=' + currentCat + '&';
+  if (search) url += 'search=' + encodeURIComponent(search) + '&';
+  const bms = await API.get(url);
+  if (!bms.length) { document.getElementById('bmGrid').innerHTML = '<div class="empty">暂无书签，点击"添加书签"开始收藏</div>'; return; }
+  let html = '';
+  bms.forEach(b => {
+    const icon = b.favicon || 'https://www.google.com/s2/favicons?domain=' + new URL(b.url).hostname;
+    html += '<div class="bm-card" onclick="editBookmark(' + b.id + ')">' +
+      '<div class="title"><img src="' + icon + '" style="width:14px;height:14px;vertical-align:middle;margin-right:4px" onerror="this.style.display='none'">' + esc(b.title) + '</div>' +
+      '<div class="url">' + esc(b.url) + '</div>' +
+      '<div class="desc">' + esc(b.description) + '</div>' +
+      '<div class="tags">' + esc(b.tags) + '</div>' +
+      '<div class="actions"><button class="btn btn-sm btn-danger" onclick="event.stopPropagation();deleteBm(' + b.id + ')">删除</button></div>' +
+    '</div>';
+  });
+  document.getElementById('bmGrid').innerHTML = html;
+}
+
+async function addCat() {
+  const name = document.getElementById('newCatInput').value.trim();
+  if (!name) return toast('请输入分类名称', 'error');
+  await API.post('/categories', { name });
+  document.getElementById('newCatInput').value = '';
+  await loadCategories();
+  toast('分类已添加', 'success');
+}
+
+function showAddModal(catId) {
+  document.getElementById('bmModalTitle').textContent = '添加书签';
+  document.getElementById('bmId').value = '';
+  document.getElementById('bmUrl').value = '';
+  document.getElementById('bmTitle').value = '';
+  document.getElementById('bmDesc').value = '';
+  document.getElementById('bmTags').value = '';
+  populateCatSelect(catId);
+  document.getElementById('bmModal').classList.add('show');
+}
+
+function editBookmark(id) {
+  // For simplicity, just show add modal and we'll populate
+  showAddModal();
+  toast('编辑功能：删除后重新添加', 'info');
+}
+
+async function fetchTitle() {
+  const url = document.getElementById('bmUrl').value;
+  if (!url) return;
+  const bm = await API.post('/bookmarks', { url });
+  if (bm.title) document.getElementById('bmTitle').value = bm.title;
+  if (bm.description) document.getElementById('bmDesc').value = bm.description;
+}
+
+function populateCatSelect(selected) {
+  const sel = document.getElementById('bmCat');
+  sel.innerHTML = '<option value="">无分类</option>';
+  categories.forEach(c => {
+    sel.innerHTML += '<option value="' + c.id + '" ' + (selected === c.id ? 'selected' : '') + '>' + c.name + '</option>';
+  });
+}
+
+async function saveBookmark() {
+  const data = {
+    url: document.getElementById('bmUrl').value,
+    title: document.getElementById('bmTitle').value,
+    description: document.getElementById('bmDesc').value,
+    category_id: document.getElementById('bmCat').value || null,
+    tags: document.getElementById('bmTags').value
+  };
+  if (!data.url) return toast('请输入URL', 'error');
+  await API.post('/bookmarks', data);
+  hideModal();
+  await loadBookmarks();
+  toast('书签已保存', 'success');
+}
+
+async function deleteBm(id) {
+  if (!confirm('确定删除此书签？')) return;
+  await API.del('/bookmarks/' + id);
+  await loadBookmarks();
+  toast('已删除', 'info');
+}
+
+function hideModal() { document.getElementById('bmModal').classList.remove('show'); }
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+
+init();
+</script>
+</body></html>

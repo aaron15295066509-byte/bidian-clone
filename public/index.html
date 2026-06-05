@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>笔点 - 书签管理</title><link rel="stylesheet" href="/css/style.css">
+<style>.tab-btn{padding:8px 20px;border-radius:6px 6px 0 0;border:none;cursor:pointer;font-size:14px;background:transparent;color:#8899aa}
+.tab-btn.active{background:#1f3342;color:#e8edf0;border:1px solid #2a4050;border-bottom-color:#1f3342}
+.tab-bar{display:flex;margin-bottom:0;padding-bottom:0}
+.tab-content{display:none;border-top:1px solid #2a4050;padding-top:16px}
+.tab-content.show{display:block}
+.logo{font-size:24px;text-align:center;margin-bottom:4px}
+</style></head>
+<body>
+<div class="login-page">
+<div class="login-box">
+<div class="logo">📌 <span>笔点</span></div>
+<div class="sub">一键收藏，随时查阅</div>
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('login')">登录</button>
+  <button class="tab-btn" onclick="switchTab('register')">注册</button>
+</div>
+<div id="tab-login" class="tab-content show">
+  <div class="ig"><label>邮箱</label><input type="email" id="loginEmail" placeholder="your@email.com" onkeydown="if(event.key==='Enter')login()"></div>
+  <div class="ig"><label>密码</label><input type="password" id="loginPass" placeholder="密码" onkeydown="if(event.key==='Enter')login()"></div>
+  <button class="btn btn-primary" style="width:100%" onclick="login()">登录</button>
+</div>
+<div id="tab-register" class="tab-content">
+  <div class="ig"><label>用户名</label><input type="text" id="regUser" placeholder="yourname" onkeydown="if(event.key==='Enter')register()"></div>
+  <div class="ig"><label>邮箱</label><input type="email" id="regEmail" placeholder="your@email.com" onkeydown="if(event.key==='Enter')register()"></div>
+  <div class="ig"><label>密码</label><input type="password" id="regPass" placeholder="至少6位" onkeydown="if(event.key==='Enter')register()"></div>
+  <button class="btn btn-primary" style="width:100%" onclick="register()">注册</button>
+</div>
+</div></div>
+<script>
+function switchTab(t){document.querySelectorAll('.tab-content').forEach(e=>e.classList.remove('show'));document.getElementById('tab-'+t).classList.add('show');document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',i===(t==='login'?0:1)))}
+async function login(){const email=document.getElementById('loginEmail').value,pass=document.getElementById('loginPass').value;if(!email||!pass)return toast('请填写邮箱和密码','error');try{const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass})});const d=await r.json();if(!r.ok)throw new Error(d.error);localStorage.setItem('token',d.token);localStorage.setItem('user',JSON.stringify(d.user));window.location.href='/dashboard.html'}catch(e){toast(e.message,'error')}}
+async function register(){const user=document.getElementById('regUser').value,email=document.getElementById('regEmail').value,pass=document.getElementById('regPass').value;if(!user||!email||!pass)return toast('请填写所有字段','error');if(pass.length<6)return toast('密码至少6位','error');try{const r=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:user,email,password:pass})});const d=await r.json();if(!r.ok)throw new Error(d.error);localStorage.setItem('token',d.token);localStorage.setItem('user',JSON.stringify(d.user));window.location.href='/dashboard.html'}catch(e){toast(e.message,'error')}}
+function toast(msg,type='info'){const t=document.createElement('div');t.className='toast '+type;t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2500)}
+if(localStorage.getItem('token')){fetch('/api/auth/me',{headers:{'Authorization':'Bearer '+localStorage.getItem('token')}}).then(r=>{if(r.ok)window.location.href='/dashboard.html'})}
+</script>
+</body></html>

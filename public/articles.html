@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>笔点 - 文章收藏</title><link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="nav">
+<div class="nav-links">
+  <a href="/dashboard.html">📑 书签</a>
+  <a href="/sessions.html">📋 标签页</a>
+  <a href="/articles.html" class="active">📝 文章</a>
+  <a href="/profile.html">👤 主页</a>
+</div>
+<div class="nav-user">
+  <span class="name" id="navUser"></span>
+  <button class="btn btn-sm btn-secondary" onclick="logout()">退出</button>
+</div>
+</nav>
+<div class="container">
+<div class="card">
+  <div class="card-t" style="display:flex;justify-content:space-between;align-items:center">
+    <span>📝 收藏的文章</span>
+    <button class="btn btn-sm btn-primary" onclick="showAddArticle()">+ 添加</button>
+  </div>
+  <div class="search-bar">
+    <input type="text" id="searchArticle" placeholder="搜索文章..." oninput="loadArticles()">
+  </div>
+  <div id="articleList"></div>
+</div>
+</div>
+
+<!-- 添加文章模态框 -->
+<div class="modal-overlay" id="articleModal">
+<div class="modal">
+  <h2>收藏文章</h2>
+  <div class="ig"><label>URL</label><input type="text" id="artUrl" placeholder="https://..." onchange="fetchArticleTitle()"></div>
+  <div class="ig"><label>标题</label><input type="text" id="artTitle"></div>
+  <div class="ig"><label>摘要</label><textarea id="artSummary" rows="3"></textarea></div>
+  <div class="ig"><label>备注</label><textarea id="artNotes" rows="2"></textarea></div>
+  <div class="btn-group">
+    <button class="btn btn-secondary" onclick="hideArticleModal()">取消</button>
+    <button class="btn btn-primary" onclick="saveArticle()">保存</button>
+  </div>
+</div></div>
+
+<script src="/js/app.js"></script>
+<script>
+async function init() {
+  document.getElementById('navUser').textContent = getUsername() || '用户';
+  await loadArticles();
+}
+
+async function loadArticles() {
+  const search = document.getElementById('searchArticle').value;
+  const articles = await API.get('/articles?search=' + encodeURIComponent(search));
+  if (!articles.length) { document.getElementById('articleList').innerHTML = '<div class="empty">暂无收藏的文章</div>'; return; }
+  let html = '';
+  articles.forEach(a => {
+    html += '<div class="article-item">' +
+      '<div class="t">' + esc(a.title) + '</div>' +
+      (a.url ? '<div class="s" style="color:#60a5fa;font-size:12px">' + esc(a.url) + '</div>' : '') +
+      (a.summary ? '<div class="s">' + esc(a.summary) + '</div>' : '') +
+      (a.notes ? '<div class="m">📝 ' + esc(a.notes) + '</div>' : '') +
+      '<div class="actions"><button class="btn btn-sm btn-danger" onclick="deleteArticle(' + a.id + ')">删除</button></div>' +
+    '</div>';
+  });
+  document.getElementById('articleList').innerHTML = html;
+}
+
+function showAddArticle() {
+  document.getElementById('artUrl').value = '';
+  document.getElementById('artTitle').value = '';
+  document.getElementById('artSummary').value = '';
+  document.getElementById('artNotes').value = '';
+  document.getElementById('articleModal').classList.add('show');
+}
+
+async function fetchArticleTitle() {
+  const url = document.getElementById('artUrl').value;
+  if (!url) return;
+  const a = await API.post('/articles', { url });
+  if (a.title) document.getElementById('artTitle').value = a.title;
+  if (a.summary) document.getElementById('artSummary').value = a.summary;
+}
+
+async function saveArticle() {
+  const data = {
+    url: document.getElementById('artUrl').value,
+    title: document.getElementById('artTitle').value,
+    summary: document.getElementById('artSummary').value,
+    notes: document.getElementById('artNotes').value
+  };
+  if (!data.title) return toast('请输入标题', 'error');
+  await API.post('/articles', data);
+  hideArticleModal();
+  await loadArticles();
+  toast('文章已保存', 'success');
+}
+
+async function deleteArticle(id) {
+  if (!confirm('确定删除？')) return;
+  await API.del('/articles/' + id);
+  await loadArticles();
+  toast('已删除', 'info');
+}
+
+function hideArticleModal() { document.getElementById('articleModal').classList.remove('show'); }
+function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+init();
+</script>
+</body></html>

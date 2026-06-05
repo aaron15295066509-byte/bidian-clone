@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>笔点 - 标签页管理</title><link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="nav">
+<div class="nav-links">
+  <a href="/dashboard.html">📑 书签</a>
+  <a href="/sessions.html" class="active">📋 标签页</a>
+  <a href="/articles.html">📝 文章</a>
+  <a href="/profile.html">👤 主页</a>
+</div>
+<div class="nav-user">
+  <span class="name" id="navUser"></span>
+  <button class="btn btn-sm btn-secondary" onclick="logout()">退出</button>
+</div>
+</nav>
+<div class="container">
+<div class="card">
+  <div class="card-t" style="display:flex;justify-content:space-between;align-items:center">
+    <span>📋 已保存的标签页</span>
+    <button class="btn btn-sm btn-primary" onclick="saveCurrentSession()">💾 保存当前标签页</button>
+  </div>
+  <div id="sessionList"></div>
+</div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+async function init() {
+  document.getElementById('navUser').textContent = getUsername() || '用户';
+  await loadSessions();
+}
+
+async function loadSessions() {
+  const sessions = await API.get('/sessions');
+  if (!sessions.length) { document.getElementById('sessionList').innerHTML = '<div class="empty">暂无保存的标签页</div>'; return; }
+  let html = '';
+  sessions.forEach(s => {
+    html += '<div class="session-card">' +
+      '<div class="info"><div class="name">' + esc(s.name) + '</div><div class="count">共 ' + s.urls.length + ' 个标签页</div>' +
+      '<div class="urls">' + s.urls.slice(0, 3).map(u => esc(u)).join('<br>') + '</div></div>' +
+      '<div style="display:flex;gap:6px;flex-shrink:0">' +
+      '<button class="btn btn-sm btn-primary" onclick="restoreSession(' + s.id + ')">恢复</button>' +
+      '<button class="btn btn-sm btn-danger" onclick="deleteSession(' + s.id + ')">删除</button></div></div>';
+  });
+  document.getElementById('sessionList').innerHTML = html;
+}
+
+async function saveCurrentSession() {
+  const name = prompt('给这组标签页起个名字：', '会话 ' + new Date().toLocaleString('zh-CN'));
+  if (!name) return;
+  // Open all current tab URLs (bookmarklet sends them via URL hash)
+  const urlsStr = window.location.hash.replace('#', '');
+  const urls = urlsStr ? urlsStr.split('||').filter(Boolean) : [];
+  if (!urls.length) {
+    toast('请使用书签栏的"保存标签页"书签来保存当前窗口的所有标签页', 'info');
+    // Allow manual entry
+    const manual = prompt('输入URL（每行一个）：', '');
+    if (!manual) return;
+    urls.push(...manual.split('\n').filter(Boolean));
+  }
+  await API.post('/sessions', { name, urls });
+  window.location.hash = '';
+  await loadSessions();
+  toast('标签页已保存', 'success');
+}
+
+async function restoreSession(id) {
+  const sessions = await API.get('/sessions');
+  const s = sessions.find(x => x.id === id);
+  if (!s || !s.urls.length) return toast('没有标签页可恢复', 'error');
+  s.urls.forEach(u => window.open(u, '_blank'));
+  toast('已打开 ' + s.urls.length + ' 个标签页', 'success');
+}
+
+async function deleteSession(id) {
+  if (!confirm('确定删除？')) return;
+  await API.del('/sessions/' + id);
+  await loadSessions();
+  toast('已删除', 'info');
+}
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+init();
+</script>
+</body></html>

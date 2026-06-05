@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>公开书签</title><link rel="stylesheet" href="/css/style.css">
+<style>.public-page{max-width:800px;margin:0 auto;padding:20px}</style>
+</head>
+<body>
+<div class="public-page" id="app"></div>
+<script>
+const username = window.location.pathname.split('/').pop();
+async function init() {
+  try {
+    const r = await fetch('/api/page/' + username);
+    if (!r.ok) { document.getElementById('app').innerHTML = '<div class="empty" style="padding:60px"><h2>😕 页面不存在</h2><p style="color:#8899aa;margin-top:8px">该用户未公开书签或用户不存在</p></div>'; return; }
+    const data = await r.json();
+    let html = '<div class="page-header"><h1>' + (data.user.display_name || data.user.username) + ' 的书签</h1><div class="bio">' + (data.user.bio || '') + '</div></div>';
+    data.categories.forEach(cat => {
+      if (!cat.bookmarks.length) return;
+      html += '<div class="page-section"><h2>' + cat.name + '</h2><div class="public-links">';
+      cat.bookmarks.forEach(b => {
+        html += '<a href="' + b.url + '" target="_blank" rel="noopener" class="public-link"><div class="t">' + esc(b.title) + '</div><div class="u">' + b.url + '</div></a>';
+      });
+      html += '</div></div>';
+    });
+    if (!html.includes('page-section')) html += '<div class="empty">暂无公开书签</div>';
+    document.getElementById('app').innerHTML = html;
+  } catch (e) { document.getElementById('app').innerHTML = '<div class="empty" style="padding:60px">加载失败</div>'; }
+}
+function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+init();
+</script>
+</body></html>

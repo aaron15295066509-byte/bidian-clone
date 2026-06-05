@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>笔点 - 个人主页</title><link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="nav">
+<div class="nav-links">
+  <a href="/dashboard.html">📑 书签</a>
+  <a href="/sessions.html">📋 标签页</a>
+  <a href="/articles.html">📝 文章</a>
+  <a href="/profile.html" class="active">👤 主页</a>
+</div>
+<div class="nav-user">
+  <span class="name" id="navUser"></span>
+  <button class="btn btn-sm btn-secondary" onclick="logout()">退出</button>
+</div>
+</nav>
+<div class="container">
+<div class="card">
+  <div class="card-t">👤 个人主页设置</div>
+  <div class="ig"><label>昵称</label><input type="text" id="displayName" placeholder="显示在公开主页的名称"></div>
+  <div class="ig"><label>简介</label><textarea id="bio" rows="2" placeholder="介绍一下你自己"></textarea></div>
+  <div class="ig">
+    <label style="display:flex;align-items:center;gap:8px">
+      <input type="checkbox" id="isPublic" style="width:auto"> 公开我的书签主页
+    </label>
+    <div style="font-size:11px;color:#8899aa;margin-top:4px">开启后其他人可以通过 /page/用户名 查看你的书签</div>
+  </div>
+  <button class="btn btn-primary" onclick="saveProfile()">保存设置</button>
+</div>
+
+<div class="card" id="publicLinkCard" style="display:none">
+  <div class="card-t">🔗 你的公开主页链接</div>
+  <div style="background:#1f3342;border-radius:6px;padding:10px;font-size:14px;word-break:break-all" id="publicLink"></div>
+  <button class="btn btn-sm btn-primary mt-8" onclick="copyLink()">复制链接</button>
+</div>
+
+<div class="card">
+  <div class="card-t">📥 导入浏览器书签</div>
+  <div style="font-size:12px;color:#8899aa;margin-bottom:10px">
+    从浏览器导出书签为HTML文件（Chrome: 书签管理器→导出书签），然后上传
+  </div>
+  <input type="file" id="importFile" accept=".html" onchange="importBookmarks()" style="margin-bottom:8px">
+  <div id="importResult"></div>
+</div>
+
+<div class="card">
+  <div class="card-t">🔖 一键收藏书签（Bookmarklet）</div>
+  <div style="font-size:12px;color:#8899aa;margin-bottom:10px">
+    把下面的链接拖到浏览器的书签栏，以后看到喜欢的网页点一下就能收藏到笔点
+  </div>
+  <div style="background:#1f3342;border-radius:6px;padding:10px;font-size:12px;word-break:break-all;margin-bottom:8px" id="bookmarkletCode"></div>
+  <div style="font-size:11px;color:#667">或者复制上面的代码，手动添加到书签栏的URL位置</div>
+</div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+async function init() {
+  document.getElementById('navUser').textContent = getUsername() || '用户';
+  const user = await API.get('/auth/me');
+  if (user) {
+    document.getElementById('displayName').value = user.display_name || '';
+    document.getElementById('bio').value = user.bio || '';
+    document.getElementById('isPublic').checked = user.is_public === 1;
+    if (user.is_public) showPublicLink(user.username);
+  }
+  showBookmarklet();
+}
+
+async function saveProfile() {
+  const data = {
+    display_name: document.getElementById('displayName').value,
+    bio: document.getElementById('bio').value,
+    is_public: document.getElementById('isPublic').checked
+  };
+  await API.put('/auth/profile', data);
+  if (data.is_public) showPublicLink(getUsername());
+  else document.getElementById('publicLinkCard').style.display = 'none';
+  toast('设置已保存', 'success');
+}
+
+function showPublicLink(username) {
+  const link = window.location.origin + '/page/' + username;
+  document.getElementById('publicLink').textContent = link;
+  document.getElementById('publicLinkCard').style.display = 'block';
+}
+
+function copyLink() {
+  const text = document.getElementById('publicLink').textContent;
+  navigator.clipboard.writeText(text).then(() => toast('链接已复制', 'success'));
+}
+
+async function importBookmarks() {
+  const file = document.getElementById('importFile').files[0];
+  if (!file) return;
+  const text = await file.text();
+  const result = await API.post('/bookmarks/import', { html: text });
+  document.getElementById('importResult').innerHTML = '<div style="color:#4ade80;font-size:13px">✅ 成功导入 ' + result.count + ' 个书签</div>';
+}
+
+function showBookmarklet() {
+  const base = window.location.origin;
+  const code = 'javascript:(function(){const u=location.href;const t=document.title;const d=document.querySelector("meta[name=\"description\"]")?.content||"";fetch("' + base + '/api/bookmarks",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer '+localStorage.getItem('token')+'"},body:JSON.stringify({url:u,title:t,description:d})}).then(()=>alert("已收藏！")).catch(()=>alert("请先登录笔点"))})()';
+  document.getElementById('bookmarkletCode').textContent = code;
+}
+
+init();
+</script>
+</body></html>
